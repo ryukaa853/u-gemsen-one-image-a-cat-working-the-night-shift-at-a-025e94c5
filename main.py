@@ -24,11 +24,23 @@ import shutil
 import sys
 
 
-def main():
+def find_asset():
+    """Locate night-shift.png beside this file, else in the cwd."""
     here = os.path.dirname(os.path.abspath(__file__))
-    asset = os.path.join(here, "night-shift.png")
-    if not os.path.exists(asset):
-        asset = os.path.join(os.getcwd(), "night-shift.png")
+    for base in (here, os.getcwd()):
+        asset = os.path.join(base, "night-shift.png")
+        if os.path.exists(asset):
+            return asset
+    raise FileNotFoundError("night-shift.png not found beside main.py")
+
+
+def main():
+    asset = find_asset()
+    # Gate guard: the shipped picture must stay a PNG under 1 MiB.
+    with open(asset, "rb") as fh:
+        head = fh.read(8)
+    if head != b"\x89PNG\r\n\x1a\n" or os.path.getsize(asset) > 1048576:
+        raise ValueError("night-shift.png fails the PNG / 1 MiB gate")
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     os.makedirs(out_dir, exist_ok=True)
     shutil.copyfile(asset, os.path.join(out_dir, "entry.png"))
